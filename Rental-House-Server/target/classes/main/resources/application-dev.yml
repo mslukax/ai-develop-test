@@ -1,0 +1,20 @@
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/fix-20260807.sql
+      continue-on-error: false
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.26.102:3306/rental_house?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: Mm88872773///
+rental:
+  upload:
+    path: ./upload
+
+logging:
+  level:
+    com.zaxxer.hikari: TRACE  # 改为 TRACE 查看更多信息
+    com.zaxxer.hikari.HikariConfig: DEBUG
+    java.sql: DEBUG

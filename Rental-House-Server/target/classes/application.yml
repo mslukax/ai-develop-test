@@ -1,0 +1,53 @@
+server:
+  port: 8001
+  servlet:
+    context-path: /api
+
+spring:
+  profiles:
+    active: dev
+  application:
+    name: rental-house-server
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.rental.module.**.entity
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+rental:
+  jwt:
+    secret: RentalHouseSystemSecretKeyForJwtTokenGeneration2026RentalHouse
+    expire: 86400
+    header: Authorization
+    prefix: "Bearer "
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:5174"
+  upload:
+    path: ./upload
+    url-prefix: /upload
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+logging:
+  level:
+    com.rental: debug
+    org.springframework: info

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rental.module.bill.mapper.PaymentMapper">
+    <select id="selectPaymentPage" resultType="com.rental.module.bill.entity.Payment">
+        SELECT pm.*, b.bill_no, r.building_id AS building_id, bd.name AS building_name,
+               t.name AS tenant_name, r.room_no
+        FROM biz_payment pm LEFT JOIN biz_bill b ON pm.bill_id = b.id AND b.deleted = 0
+        LEFT JOIN biz_tenant t ON b.tenant_id = t.id AND t.deleted = 0
+        LEFT JOIN biz_room r ON b.room_id = r.id AND r.deleted = 0
+        LEFT JOIN biz_building bd ON r.building_id = bd.id AND bd.deleted = 0
+        WHERE pm.deleted = 0
+        <if test="billNo != null and billNo != &#39;&#39;">AND b.bill_no LIKE CONCAT(&#39;%&#39;, #{billNo}, &#39;%&#39;)</if>
+        <if test="buildingId != null">AND r.building_id = #{buildingId}</if>
+        <if test="roomId != null">AND b.room_id = #{roomId}</if>
+        <if test="tenantName != null and tenantName != &#39;&#39;">AND t.name LIKE CONCAT(&#39;%&#39;, #{tenantName}, &#39;%&#39;)</if>
+        ORDER BY pm.pay_time DESC
+    </select>
+</mapper>

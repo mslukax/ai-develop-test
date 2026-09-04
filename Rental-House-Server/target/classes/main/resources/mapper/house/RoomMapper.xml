@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rental.module.house.mapper.RoomMapper">
+    <select id="selectRoomPage" resultType="com.rental.module.house.entity.Room">
+        SELECT r.*, b.name AS building_name
+        FROM biz_room r LEFT JOIN biz_building b ON r.building_id = b.id AND b.deleted = 0
+        WHERE r.deleted = 0
+        <if test="buildingId != null">AND r.building_id = #{buildingId}</if>
+        <if test="roomNo != null and roomNo != ''">AND r.room_no LIKE CONCAT('%', #{roomNo}, '%')</if>
+        <if test="status != null">AND r.status = #{status}</if>
+        ORDER BY r.create_time DESC
+    </select>
+    <select id="countByStatus" resultType="int">
+        SELECT COUNT(*) FROM biz_room WHERE deleted = 0 AND status = #{status}
+    </select>
+</mapper>

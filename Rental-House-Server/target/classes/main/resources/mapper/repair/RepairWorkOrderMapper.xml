@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rental.module.repair.mapper.RepairWorkOrderMapper">
+    <select id="selectRepairPage" resultType="com.rental.module.repair.entity.RepairWorkOrder">
+        SELECT wo.*, r.room_no, b.name AS building_name, t.name AS tenant_name
+        FROM biz_repair_work_order wo
+        LEFT JOIN biz_room r ON wo.room_id = r.id AND r.deleted = 0
+        LEFT JOIN biz_building b ON r.building_id = b.id AND b.deleted = 0
+        LEFT JOIN biz_tenant t ON wo.tenant_id = t.id AND t.deleted = 0
+        WHERE wo.deleted = 0
+        <if test="status != null">AND wo.status = #{status}</if>
+        <if test="repairType != null and repairType != ''">AND wo.repair_type LIKE CONCAT('%', #{repairType}, '%')</if>
+        <if test="roomNo != null and roomNo != ''">AND r.room_no LIKE CONCAT('%', #{roomNo}, '%')</if>
+        <if test="tenantName != null and tenantName != ''">AND t.name LIKE CONCAT('%', #{tenantName}, '%')</if>
+        ORDER BY wo.create_time DESC
+    </select>
+</mapper>

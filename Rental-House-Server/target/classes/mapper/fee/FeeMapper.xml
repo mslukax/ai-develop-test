@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rental.module.fee.mapper.FeeMapper">
+    <select id="selectFeePage" resultType="com.rental.module.fee.entity.Fee">
+        SELECT f.*, r.building_id AS building_id, b.name AS building_name, r.room_no
+        FROM biz_fee f LEFT JOIN biz_room r ON f.room_id = r.id AND r.deleted = 0
+        LEFT JOIN biz_building b ON r.building_id = b.id AND b.deleted = 0
+        WHERE f.deleted = 0
+        <if test="feeType != null and feeType != &#39;&#39;">AND f.fee_type = #{feeType}</if>
+        <if test="status != null">AND f.status = #{status}</if>
+        <if test="period != null and period != &#39;&#39;">AND f.period = #{period}</if>
+        <if test="buildingId != null">AND r.building_id = #{buildingId}</if>
+        <if test="roomId != null">AND f.room_id = #{roomId}</if>
+        ORDER BY f.create_time DESC
+    </select>
+</mapper>

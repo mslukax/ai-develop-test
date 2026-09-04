@@ -1,0 +1,2 @@
+com\rental\common\config\JacksonConfig.class
+com\rental\module\bill\dto\BillDetail.class

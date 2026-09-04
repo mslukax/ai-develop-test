@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.rental.module.bill.mapper.BillMapper">
+    <select id="selectBillPage" resultType="com.rental.module.bill.entity.Bill">
+        SELECT b.*, r.building_id AS building_id, bd.name AS building_name,
+               t.name AS tenant_name, r.room_no, c.contract_no
+        FROM biz_bill b LEFT JOIN biz_tenant t ON b.tenant_id = t.id AND t.deleted = 0
+        LEFT JOIN biz_room r ON b.room_id = r.id AND r.deleted = 0
+        LEFT JOIN biz_building bd ON r.building_id = bd.id AND bd.deleted = 0
+        LEFT JOIN biz_contract c ON b.contract_id = c.id AND c.deleted = 0
+        WHERE b.deleted = 0
+        <if test="status != null">AND b.status = #{status}</if>
+        <if test="billType != null">AND b.bill_type = #{billType}</if>
+        <if test="buildingId != null">AND r.building_id = #{buildingId}</if>
+        <if test="roomId != null">AND b.room_id = #{roomId}</if>
+        <if test="tenantName != null and tenantName != &#39;&#39;">AND t.name LIKE CONCAT(&#39;%&#39;, #{tenantName}, &#39;%&#39;)</if>
+        <if test="billPeriod != null and billPeriod != &#39;&#39;">AND b.bill_period = #{billPeriod}</if>
+        ORDER BY b.create_time DESC
+    </select>
+    <select id="selectOverdueBills" resultType="com.rental.module.bill.entity.Bill">
+        SELECT b.*, r.building_id AS building_id, bd.name AS building_name,
+               t.name AS tenant_name, r.room_no FROM biz_bill b
+        LEFT JOIN biz_tenant t ON b.tenant_id = t.id LEFT JOIN biz_room r ON b.room_id = r.id
+        LEFT JOIN biz_building bd ON r.building_id = bd.id AND bd.deleted = 0
+        WHERE b.deleted = 0 AND b.status IN (0, 1, 3)
+          AND (b.status = 3 OR b.due_date &lt; CURDATE())
+        ORDER BY b.due_date ASC
+    </select>
+    <select id="sumPaidAmount" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(paid_amount), 0) FROM biz_bill WHERE deleted = 0 AND status = 2
+    </select>
+    <select id="monthlyIncome" resultType="java.util.Map">
+        SELECT DATE_FORMAT(pay_time, &#39;%Y-%m&#39;) AS month, COALESCE(SUM(amount), 0) AS income
+        FROM biz_payment WHERE deleted = 0 AND pay_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{months} MONTH)
+        GROUP BY DATE_FORMAT(pay_time, &#39;%Y-%m&#39;) ORDER BY month ASC
+    </select>
+</mapper>

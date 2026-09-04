@@ -1,0 +1,110 @@
+/* ===== Light Theme (default) ===== */
+:root,
+[data-theme="light"] {
+  --bg-primary: #f0f2f5;
+  --bg-secondary: #ffffff;
+  --bg-sidebar: #1d1e1f;
+  --bg-header: #ffffff;
+  --text-primary: #303133;
+  --text-secondary: #606266;
+  --text-muted: #909399;
+  --border-color: #e4e7ed;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12);
+  --primary-color: #409eff;
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 64px;
+  --header-height: 56px;
+  --logo-bg: #141414;
+}
+
+/* ===== Dark Theme ===== */
+[data-theme="dark"] {
+  --bg-primary: #141414;
+  --bg-secondary: #1d1e1f;
+  --bg-sidebar: #141414;
+  --bg-header: #1d1e1f;
+  --text-primary: #e5eaf3;
+  --text-secondary: #cfd3dc;
+  --text-muted: #8b8fa3;
+  --border-color: #363637;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --logo-bg: #000000;
+}
+
+[data-theme="dark"] .el-table {
+  --el-table-bg-color: #1d1e1f;
+  --el-table-tr-bg-color: #1d1e1f;
+  --el-table-header-bg-color: #141414;
+  --el-table-border-color: #363637;
+  --el-table-text-color: #cfd3dc;
+}
+
+[data-theme="dark"] .el-card {
+  --el-card-bg-color: #1d1e1f;
+  --el-card-border-color: #363637;
+}
+
+[data-theme="dark"] .el-dialog {
+  --el-dialog-bg-color: #1d1e1f;
+}
+
+* {
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.app-container {
+  padding: 20px;
+  background: var(--bg-primary);
+  min-height: calc(100vh - var(--header-height) - 20px);
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.page-header h4 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.search-form {
+  background: var(--bg-secondary);
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+}
+
+.table-card {
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  padding: 0;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+}
+
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.table-toolbar .left {
+  display: flex;
+  gap: 8px;
+}
