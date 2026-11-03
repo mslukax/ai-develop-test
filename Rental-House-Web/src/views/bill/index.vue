@@ -36,11 +36,34 @@
           <el-table :data="billData" stripe v-loading="loading" style="width:100%">
             <el-table-column type="expand" width="40">
               <template #default="{ row }">
-                <div style="padding:8px 24px">
-                  <el-table :data="row.details || []" size="small" border style="width:100%">
-                    <el-table-column prop="name" label="费用项" min-width="140" />
-                    <el-table-column label="金额" min-width="120"><template #default="{ row: detail }"><span class="money-cell">{{ formatMoney(detail.amount) }}元</span></template></el-table-column>
-                  </el-table>
+                <div class="bill-expand">
+                  <div class="expand-section">
+                    <div class="expand-title">抄表记录</div>
+                    <el-table :data="row.meterReadings || []" size="small" border style="width:100%" empty-text="暂无抄表记录">
+                      <el-table-column label="仪表类型" min-width="100"><template #default="{ row: meter }">{{ meterTypeName(meter.meterType) }}</template></el-table-column>
+                      <el-table-column prop="lastReading" label="上次读数" min-width="100" />
+                      <el-table-column prop="currentReading" label="本次读数" min-width="100" />
+                      <el-table-column prop="unitPrice" label="单价" min-width="90" />
+                      <el-table-column prop="meterThreshold" label="表阈值" min-width="90" />
+                      <el-table-column prop="usageAmount" label="用量" min-width="80" />
+                      <el-table-column label="金额" min-width="100"><template #default="{ row: meter }"><span class="money-cell">{{ formatMoney(meter.amount) }}元</span></template></el-table-column>
+                    </el-table>
+                  </div>
+                  <div class="expand-section">
+                    <div class="expand-title">费用记录</div>
+                    <el-table :data="row.fees || []" size="small" border style="width:100%" empty-text="暂无费用记录">
+                      <el-table-column prop="feeType" label="费用类型" min-width="120" />
+                      <el-table-column label="金额" min-width="120"><template #default="{ row: fee }"><span class="money-cell">{{ formatMoney(fee.amount) }}元</span></template></el-table-column>
+                      <el-table-column prop="remark" label="备注" />
+                    </el-table>
+                  </div>
+                  <div class="expand-section">
+                    <div class="expand-title">费用项合计</div>
+                    <el-table :data="billDetailRows(row)" size="small" border style="width:100%" :row-class-name="detailRowClass" empty-text="暂无费用项">
+                      <el-table-column label="费用项" min-width="140"><template #default="{ row: detail }"><span :class="{ 'total-cell': detail.total }">{{ detail.name }}</span></template></el-table-column>
+                      <el-table-column label="金额" min-width="120"><template #default="{ row: detail }"><span class="money-cell" :class="{ 'total-cell': detail.total }">{{ formatMoney(detail.amount) }}元</span></template></el-table-column>
+                    </el-table>
+                  </div>
                 </div>
               </template>
             </el-table-column>
@@ -57,9 +80,10 @@
             <el-table-column prop="status" label="状态" min-width="80">
               <template #default="{row}"><el-tag :type="row.status===2?'success':row.status===3?'danger':'warning'" size="small">{{['未付','部分','已付','逾期'][row.status]}}</el-tag></template>
             </el-table-column>
-            <el-table-column label="操作" width="220" fixed="right">
+            <el-table-column label="操作" width="270" fixed="right">
               <template #default="{row}">
                 <el-button link type="primary" @click="openCollect(row)">收款</el-button>
+                <el-button link type="success" @click="openReceipt(row)">收据</el-button>
                 <el-button v-if="row.status !== 2" link :type="row.status === 3 ? 'warning' : 'danger'" @click="handleToggleOverdue(row)">
                   {{ row.status === 3 ? '取消逾期' : '标记逾期' }}
                 </el-button>
@@ -119,6 +143,15 @@
       </el-form>
       <template #footer><el-button @click="collectVisible=false">取消</el-button><el-button type="primary" @click="handleCollect">确认收款</el-button></template>
     </el-dialog>
+    <el-dialog v-model="receiptVisible" title="收据" width="900px" top="5vh" destroy-on-close>
+      <div class="receipt-preview">
+        <img v-if="receiptImage" :src="receiptImage" alt="收据" />
+      </div>
+      <template #footer>
+        <el-button @click="receiptVisible=false">关闭</el-button>
+        <el-button type="primary" :disabled="!receiptImage" @click="downloadReceipt">下载图片</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -126,8 +159,10 @@
 import { ref, reactive, computed, onMounted } from "vue"
 import { ElMessage } from "element-plus"
 import request from "@/api/request"
+import { renderReceiptImage } from "@/utils/receipt"
 const tab = ref("bill"), loading = ref(false)
 const collectVisible = ref(false), collectFormRef = ref(null)
+const receiptVisible = ref(false), receiptImage = ref(""), receiptBill = ref(null)
 const currentBill = ref(null)
 const billData = ref([]), billPage = ref(1), billSize = ref(10), billTotal = ref(0)
 const paymentData = ref([]), payPage = ref(1), paySize = ref(10), payTotal = ref(0)
@@ -156,6 +191,18 @@ const loadRooms = async () => { const r = await api.listRoom(); rooms.value = r.
 const resetQuery = () => { query.buildingId = null; query.roomId = null; query.tenantName = ""; query.billPeriod = null; query.status = null; loadBills() }
 const resetPayQuery = () => { payQuery.buildingId = null; payQuery.roomId = null; payQuery.tenantName = ""; payQuery.billNo = ""; loadPayments() }
 const formatMoney = v => Number(v || 0).toFixed(2)
+const meterTypeOptions = [
+  { value: 1, label: "水表" },
+  { value: 2, label: "电表" },
+  { value: 3, label: "燃气表" }
+]
+const meterTypeName = t => (meterTypeOptions.find(o => o.value === t) || {}).label || "其他"
+const billDetailRows = row => {
+  const list = (row.details || []).filter(detail => Number(detail.amount || 0) !== 0)
+  const total = list.reduce((sum, detail) => sum + Number(detail.amount || 0), 0)
+  return [...list, { name: "总计", amount: total, total: true }]
+}
+const detailRowClass = ({ row }) => (row && row.total ? "total-row" : "")
 const handleGenerate = async () => {
   if (!generateBuildingId.value) { ElMessage.warning("请先选择楼栋"); return }
   const r = await api.generate({ billPeriod: generatePeriod.value, buildingId: generateBuildingId.value })
@@ -166,9 +213,42 @@ const handleToggleOverdue = async (row) => { await api.overdue(row.id); ElMessag
 const openCollect = (row) => { currentBill.value = row; collectForm.billId = row.id; collectForm.amount = null; collectForm.payType = 1; collectForm.remark = ""; collectVisible.value = true }
 const handleCollect = async () => { const valid = await collectFormRef.value?.validate().catch(()=>{}); if (!valid) return; await api.collect(collectForm); ElMessage.success("收款成功"); collectVisible.value = false; loadBills(); loadPayments() }
 const deleteBill = async (id) => { await api.delete(id); ElMessage.success("已删除"); loadBills(); loadPayments() }
+const currentOperator = () => {
+  try {
+    const info = JSON.parse(localStorage.getItem("userInfo") || "{}")
+    return info.nickname || info.username || "系统"
+  } catch {
+    return "系统"
+  }
+}
+const openReceipt = (row) => {
+  try {
+    receiptBill.value = row
+    receiptImage.value = renderReceiptImage(row, currentOperator())
+    receiptVisible.value = true
+  } catch (error) {
+    ElMessage.error("收据生成失败：" + (error?.message || error))
+  }
+}
+const downloadReceipt = () => {
+  if (!receiptImage.value) return
+  const link = document.createElement("a")
+  link.href = receiptImage.value
+  link.download = `收据_${receiptBill.value?.billNo || "账单"}.png`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
 onMounted(async () => { await Promise.all([loadBuildings(), loadRooms()]); loadBills(); loadPayments() })
 </script>
 
 <style scoped>
-.money-cell { font-weight: 600; font-variant-numeric: tabular-nums; }
+.money-cell { color: #f56c6c; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bill-expand { padding: 10px 24px; }
+.expand-section + .expand-section { margin-top: 16px; }
+.expand-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: var(--el-text-color-primary); }
+.total-cell { font-weight: 700; }
+:deep(.total-row) { background: var(--el-fill-color-light); }
+.receipt-preview { display: flex; justify-content: center; max-height: 68vh; overflow: auto; }
+.receipt-preview img { width: 100%; max-width: 780px; height: auto; border: 1px solid var(--el-border-color-lighter); background: #fff; }
 </style>

@@ -1,4 +1,4 @@
-﻿import axios from 'axios'
+import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 
@@ -21,8 +21,11 @@ const isTokenError = (res) => {
   return /token|登录|认证|未登录/i.test(msg)
 }
 
+// 所有后端接口统一走 /rental-house 上下文根
+export const API_CONTEXT = '/rental-house'
+
 const request = axios.create({
-  baseURL: '/api',
+  baseURL: API_CONTEXT,
   timeout: 30000
 })
 
@@ -31,6 +34,8 @@ request.interceptors.request.use(config => {
   if (token) {
     config.headers.Authorization = 'Bearer ' + token
   }
+  // 显式声明为接口请求，便于开发代理 / nginx 区分静态资源与接口
+  config.headers.Accept = 'application/json'
   return config
 }, error => Promise.reject(error))
 

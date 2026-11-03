@@ -26,7 +26,7 @@
               <template #default="{ row }">
                 <div style="padding:8px 24px">
                   <el-table :data="row.details || []" size="small" border style="width:100%">
-                    <el-table-column label="类型" min-width="90"><template #default="{row:d}">{{['','水表','电表','燃气表'][d.meterType]}}</template></el-table-column>
+                    <el-table-column label="类型" min-width="90"><template #default="{row:d}">{{ meterTypeName(d.meterType) }}</template></el-table-column>
                     <el-table-column prop="lastReading" label="上次读数" min-width="110" />
                     <el-table-column prop="currentReading" label="本次读数" min-width="110" />
                     <el-table-column prop="unitPrice" label="单价" min-width="90" />
@@ -152,8 +152,12 @@
           <el-col :span="12"><el-form-item label="抄表日期"><el-date-picker v-model="meterForm.readingDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
         </el-row>
         <el-table :data="meterForm.rows" border size="small" style="width:100%">
-          <el-table-column label="仪表类型" width="110">
-            <template #default="{row}">{{['','水表','电表','燃气表'][row.meterType]}}</template>
+          <el-table-column label="仪表类型" width="130">
+            <template #default="{row}">
+              <el-select v-model="row.meterType" placeholder="请选择仪表类型" style="width:100%">
+                <el-option v-for="t in meterTypeOptions" :key="t.value" :label="t.label" :value="t.value" />
+              </el-select>
+            </template>
           </el-table-column>
           <el-table-column label="上次读数" min-width="150">
             <template #default="{row}"><el-input-number v-model="row.lastReading" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入上次读数" /></template>
@@ -168,6 +172,9 @@
             <template #default="{row}"><el-input-number v-model="row.meterThreshold" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入表阈值" /></template>
           </el-table-column>
         </el-table>
+        <div class="meter-add-row">
+          <el-button type="primary" plain size="small" @click="addMeterRow">新增其他抄表</el-button>
+        </div>
       </el-form>
       <template #footer><el-button @click="meterDialogVisible=false">取消</el-button><el-button type="primary" @click="handleSaveMeter">保存</el-button></template>
     </el-dialog>
@@ -212,6 +219,12 @@ const api = {
 const loadBuildings = async () => { const r = await api.listBuilding(); buildings.value = r.data || [] }
 const loadRooms = async () => { const r = await api.listRoom(); rooms.value = r.data || [] }
 const formatMoney = v => Number(v || 0).toFixed(2)
+const meterTypeOptions = [
+  { value: 1, label: "水表" },
+  { value: 2, label: "电表" },
+  { value: 3, label: "燃气表" }
+]
+const meterTypeName = t => (meterTypeOptions.find(o => o.value === t) || {}).label || "其他"
 const groupMeterData = list => {
   const map = new Map()
   for (const item of list || []) {
@@ -235,15 +248,7 @@ const groupMeterData = list => {
     if (item.readingDate) group.readingDate = item.readingDate
   }
   return Array.from(map.values()).map(group => {
-    group.details = [1, 2, 3].map(meterType => group.details.find(d => d.meterType === meterType) || {
-      meterType,
-      lastReading: null,
-      currentReading: null,
-      unitPrice: null,
-      meterThreshold: null,
-      usageAmount: null,
-      amount: 0
-    })
+    group.details.sort((a, b) => Number(a.meterType || 0) - Number(b.meterType || 0))
     return group
   })
 }
@@ -344,7 +349,7 @@ const deleteFeeGroup = async (row) => {
   ElMessage.success("已删除")
   loadFees()
 }
-const createMeterRows = () => [1, 2, 3].map(meterType => ({
+const createMeterRows = () => [1, 2].map(meterType => ({
   id: null,
   meterType,
   lastReading: 0,
@@ -352,6 +357,22 @@ const createMeterRows = () => [1, 2, 3].map(meterType => ({
   unitPrice: null,
   meterThreshold: null
 }))
+const addMeterRow = () => {
+  const usedTypes = new Set(meterForm.rows.map(r => r.meterType))
+  const nextType = meterTypeOptions.find(t => !usedTypes.has(t.value))
+  if (!nextType) {
+    ElMessage.warning("已包含全部抄表类型")
+    return
+  }
+  meterForm.rows.push({
+    id: null,
+    meterType: nextType.value,
+    lastReading: 0,
+    currentReading: null,
+    unitPrice: null,
+    meterThreshold: null
+  })
+}
 const prevMonth = period => {
   const [year, month] = period.split("-").map(Number)
   const date = new Date(year, month - 2, 1)
@@ -372,15 +393,15 @@ const backfillMeterRows = async () => {
 }
 const handleMeterBuildingChange = () => {
   meterForm.roomId = null
-  meterForm.rows = createMeterRows()
+  if (!meterForm.editing) meterForm.rows = createMeterRows()
 }
 const handleMeterRoomChange = async () => {
-  meterForm.rows = createMeterRows()
+  if (!meterForm.editing) meterForm.rows = createMeterRows()
   if (meterForm.roomId) await backfillMeterRows()
 }
 const handleMeterPeriodChange = async () => {
   if (!meterForm.period) return
-  meterForm.rows = createMeterRows()
+  if (!meterForm.editing) meterForm.rows = createMeterRows()
   if (meterForm.roomId) await backfillMeterRows()
 }
 const openMeterDialog = async (row) => {
@@ -388,14 +409,17 @@ const openMeterDialog = async (row) => {
   if (!row) {
     Object.assign(meterForm, { id: null, buildingId: null, roomId: null, period: null, readingDate: null, editing: false, originalIds: [], rows: createMeterRows() })
   } else {
-    const details = row.details || []
-    const rows = createMeterRows().map(item => {
-      const detail = details.find(d => d.meterType === item.meterType)
-      if (detail) {
-        return { ...item, id: detail.id, lastReading: detail.lastReading, currentReading: detail.currentReading, unitPrice: detail.unitPrice, meterThreshold: detail.meterThreshold }
-      }
-      return item
-    })
+    const details = (row.details || []).filter(d => d && d.meterType)
+    const rows = details.length
+      ? details.map(detail => ({
+          id: detail.id || null,
+          meterType: detail.meterType,
+          lastReading: detail.lastReading,
+          currentReading: detail.currentReading,
+          unitPrice: detail.unitPrice,
+          meterThreshold: detail.meterThreshold
+        }))
+      : createMeterRows()
     Object.assign(meterForm, {
       id: row.groupKey,
       buildingId: row.buildingId,
@@ -414,6 +438,9 @@ const handleSaveMeter = async () => {
   if (!valid) return
   const rows = meterForm.rows.filter(r => r.currentReading !== null && r.currentReading !== undefined && r.currentReading !== "")
   if (!rows.length) { ElMessage.warning("请至少填写一条本次读数"); return }
+  const types = rows.map(r => r.meterType)
+  if (types.some(t => t === null || t === undefined || t === "")) { ElMessage.warning("请选择仪表类型"); return }
+  if (new Set(types).size !== types.length) { ElMessage.warning("仪表类型不能重复"); return }
   for (const r of rows) {
     if (r.unitPrice === null || r.unitPrice === undefined || r.unitPrice === "") {
       ElMessage.warning("请填写单价"); return
@@ -455,5 +482,6 @@ onMounted(async () => { await Promise.all([loadBuildings(), loadRooms()]); loadF
 </script>
 
 <style scoped>
-.money-cell { font-weight: 600; font-variant-numeric: tabular-nums; }
+.money-cell { color: #f56c6c; font-weight: 700; font-variant-numeric: tabular-nums; }
+.meter-add-row { margin-top: 10px; }
 </style>
