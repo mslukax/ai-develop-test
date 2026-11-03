@@ -212,34 +212,56 @@ public class BillService {
                 .collect(Collectors.toMap(Contract::getId, c -> c, (a, b) -> a));
         for (Bill bill : bills) {
             Contract contract = bill.getContractId() == null ? null : contracts.get(bill.getContractId());
-            bill.setDetails(buildBillDetails(contract, bill.getRoomId(), bill.getBillPeriod()));
+            List<MeterReading> meters = listMeterReadings(bill.getRoomId(), bill.getBillPeriod());
+            List<Fee> fees = listFees(bill.getRoomId(), bill.getBillPeriod());
+            bill.setMeterReadings(meters);
+            bill.setFees(fees);
+            bill.setDetails(buildBillDetails(contract, meters, fees));
         }
     }
 
-    private List<BillDetail> buildBillDetails(Contract contract, Long roomId, String period) {
+    private List<MeterReading> listMeterReadings(Long roomId, String period) {
+        if (roomId == null || period == null) return List.of();
+        return meterReadingMapper.selectList(new LambdaQueryWrapper<MeterReading>()
+                .eq(MeterReading::getRoomId, roomId)
+                .eq(MeterReading::getPeriod, period)
+                .orderByAsc(MeterReading::getMeterType));
+    }
+
+    private List<Fee> listFees(Long roomId, String period) {
+        if (roomId == null || period == null) return List.of();
+        return feeMapper.selectList(new LambdaQueryWrapper<Fee>()
+                .eq(Fee::getRoomId, roomId)
+                .eq(Fee::getPeriod, period)
+                .orderByAsc(Fee::getId));
+    }
+
+    private List<BillDetail> buildBillDetails(Contract contract, List<MeterReading> meters, List<Fee> fees) {
         List<BillDetail> details = new ArrayList<>();
         BigDecimal rent = contract != null && contract.getMonthlyRent() != null
                 ? contract.getMonthlyRent()
                 : BigDecimal.ZERO;
-        details.add(new BillDetail("RENT", "租金", rent));
+        if (rent.compareTo(BigDecimal.ZERO) != 0) {
+            details.add(new BillDetail("RENT", "租金", rent));
+        }
 
         Map<String, BigDecimal> amountMap = new LinkedHashMap<>();
-        if (roomId != null && period != null) {
-            List<MeterReading> meters = meterReadingMapper.selectList(new LambdaQueryWrapper<MeterReading>()
-                    .eq(MeterReading::getRoomId, roomId)
-                    .eq(MeterReading::getPeriod, period));
-            for (MeterReading meter : meters) {
-                mergeAmount(amountMap, meterName(meter.getMeterType()), meter.getAmount());
-            }
-            List<Fee> fees = feeMapper.selectList(new LambdaQueryWrapper<Fee>()
-                    .eq(Fee::getRoomId, roomId)
-                    .eq(Fee::getPeriod, period));
-            for (Fee fee : fees) {
-                mergeAmount(amountMap, fee.getFeeType(), fee.getAmount());
-            }
+        for (MeterReading meter : meters) {
+            mergeAmount(amountMap, meterName(meter.getMeterType()), meter.getAmount());
+        }
+        for (Fee fee : fees) {
+            mergeAmount(amountMap, fee.getFeeType(), fee.getAmount());
         }
         for (String name : List.of("水费", "电费", "燃气费", "物业费", "网络费", "停车费")) {
-            details.add(new BillDetail("FEE", name, amountMap.getOrDefault(name, BigDecimal.ZERO)));
+            BigDecimal amount = amountMap.remove(name);
+            if (amount != null && amount.compareTo(BigDecimal.ZERO) != 0) {
+                details.add(new BillDetail("FEE", name, amount));
+            }
+        }
+        for (Map.Entry<String, BigDecimal> entry : amountMap.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().compareTo(BigDecimal.ZERO) != 0) {
+                details.add(new BillDetail("FEE", entry.getKey(), entry.getValue()));
+            }
         }
         return details;
     }
@@ -255,7 +277,7 @@ public class BillService {
             case 1 -> "水费";
             case 2 -> "电费";
             case 3 -> "燃气费";
-            default -> "";
+            default -> "其他抄表";
         };
     }
 

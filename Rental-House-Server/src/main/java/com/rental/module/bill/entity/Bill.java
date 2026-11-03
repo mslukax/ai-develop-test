@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.rental.common.entity.BaseEntity;
 import com.rental.module.bill.dto.BillDetail;
+import com.rental.module.fee.entity.Fee;
+import com.rental.module.fee.entity.MeterReading;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,6 +37,10 @@ public class Bill extends BaseEntity {
     private String contractNo;
     @TableField(exist = false)
     private List<BillDetail> details;
+    @TableField(exist = false)
+    private List<MeterReading> meterReadings;
+    @TableField(exist = false)
+    private List<Fee> fees;
 
     public Long getId() { return id; } public void setId(Long v) { this.id = v; }
     public String getBillNo() { return billNo; } public void setBillNo(String v) { this.billNo = v; }
@@ -54,4 +60,6 @@ public class Bill extends BaseEntity {
     public String getRoomNo() { return roomNo; } public void setRoomNo(String v) { this.roomNo = v; }
     public String getContractNo() { return contractNo; } public void setContractNo(String v) { this.contractNo = v; }
     public List<BillDetail> getDetails() { return details; } public void setDetails(List<BillDetail> v) { this.details = v; }
+    public List<MeterReading> getMeterReadings() { return meterReadings; } public void setMeterReadings(List<MeterReading> v) { this.meterReadings = v; }
+    public List<Fee> getFees() { return fees; } public void setFees(List<Fee> v) { this.fees = v; }
 }
