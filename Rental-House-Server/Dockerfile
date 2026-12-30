@@ -1,11 +1,15 @@
-# 阶段二：部署到 Nginx
-FROM nginx:1.28.3-alpine
+# 1. 基础镜像（轻量级 JDK 21）
+FROM eclipse-temurin:21-jre-alpine
 
-# 复制构建产物到 Nginx 的默认静态文件目录
-COPY dist /usr/local/nginx/html/rental-house
+# 2. 设置容器内的工作目录
+WORKDIR /usr/local/service/rental-house
 
-# 暴露 Nginx 默认端口 80
-EXPOSE 80
+# 3. 将 target 目录下的 jar 包复制到镜像中，并重命名为 app.jar
+COPY rental-house-server.jar rental-house-server.jar
 
-# Nginx 默认启动命令，无需额外配置
-COPY nginx.conf /etc/nginx/nginx.conf
+# 4. 声明容器运行时监听的端口（仅作文档说明，真正映射靠 -p）
+EXPOSE 8001
+
+# 5. 启动命令：限制 JVM 最大/初始堆内存为 128m
+ENTRYPOINT ["java", "-Xmx128m", "-Xms128m", "-jar", "rental-house-server.jar"]
+

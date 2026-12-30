@@ -129,7 +129,7 @@
       </el-form>
       <template #footer><el-button @click="feeDialogVisible=false">取消</el-button><el-button type="primary" @click="handleSaveFee">保存</el-button></template>
     </el-dialog>
-    <el-dialog v-model="meterDialogVisible" :title="meterForm.editing ? '编辑抄表' : '新增抄表'" width="780px">
+    <el-dialog v-model="meterDialogVisible" :title="meterForm.editing ? '编辑抄表' : '新增抄表'" width="920px">
       <el-form ref="meterFormRef" :model="meterForm" :rules="meterRules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="12">
@@ -155,7 +155,7 @@
           <el-table-column label="仪表类型" width="130">
             <template #default="{row}">
               <el-select v-model="row.meterType" placeholder="请选择仪表类型" style="width:100%">
-                <el-option v-for="t in meterTypeOptions" :key="t.value" :label="t.label" :value="t.value" />
+                <el-option v-for="t in meterTypeOptions" :key="t.value" :label="t.label" :value="t.value" :disabled="isMeterTypeDisabled(t.value, row)" />
               </el-select>
             </template>
           </el-table-column>
@@ -172,8 +172,35 @@
             <template #default="{row}"><el-input-number v-model="row.meterThreshold" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入表阈值" /></template>
           </el-table-column>
         </el-table>
+        <template v-if="meterForm.extraRows.length">
+          <div class="meter-extra-title">其他抄表</div>
+          <el-table :data="meterForm.extraRows" border size="small" style="width:100%">
+            <el-table-column label="仪表类型" width="130">
+              <template #default="{row}">
+                <el-select v-model="row.meterType" placeholder="请选择仪表类型" style="width:100%">
+                  <el-option v-for="t in meterTypeOptions" :key="t.value" :label="t.label" :value="t.value" :disabled="isMeterTypeDisabled(t.value, row)" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="上次读数" min-width="150">
+              <template #default="{row}"><el-input-number v-model="row.lastReading" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入上次读数" /></template>
+            </el-table-column>
+            <el-table-column label="本次读数" min-width="150">
+              <template #default="{row}"><el-input-number v-model="row.currentReading" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入本次读数" /></template>
+            </el-table-column>
+            <el-table-column label="单价" min-width="150">
+              <template #default="{row}"><el-input-number v-model="row.unitPrice" :precision="4" :min="0" :controls="false" style="width:100%" placeholder="请输入单价" /></template>
+            </el-table-column>
+            <el-table-column label="表阈值" min-width="150">
+              <template #default="{row}"><el-input-number v-model="row.meterThreshold" :precision="2" :min="0" :controls="false" style="width:100%" placeholder="请输入表阈值" /></template>
+            </el-table-column>
+            <el-table-column label="操作" width="80" align="center">
+              <template #default="{ $index }"><el-button link type="danger" @click="removeExtraMeterRow($index)">删除</el-button></template>
+            </el-table-column>
+          </el-table>
+        </template>
         <div class="meter-add-row">
-          <el-button type="primary" plain size="small" @click="addMeterRow">新增其他抄表</el-button>
+          <el-button type="primary" plain size="small" @click="addExtraMeterRow">新增其他抄表</el-button>
         </div>
       </el-form>
       <template #footer><el-button @click="meterDialogVisible=false">取消</el-button><el-button type="primary" @click="handleSaveMeter">保存</el-button></template>
@@ -201,7 +228,7 @@ const feeRules = {
 const meterDialogVisible = ref(false), meterFormRef = ref(null)
 const meterData = ref([]), meterPage = ref(1), meterSize = ref(10), meterTotal = ref(0)
 const meterQuery = reactive({ buildingId: null, roomId: null, period: null })
-const meterForm = reactive({ id: null, buildingId: null, roomId: null, period: null, readingDate: null, editing: false, originalIds: [], rows: [] })
+const meterForm = reactive({ id: null, buildingId: null, roomId: null, period: null, readingDate: null, editing: false, originalIds: [], rows: [], extraRows: [] })
 const meterRules = {
   buildingId: [{ required: true, message: "请选择楼栋" }],
   roomId: [{ required: true, message: "请选择房间" }],
@@ -357,22 +384,30 @@ const createMeterRows = () => [1, 2].map(meterType => ({
   unitPrice: null,
   meterThreshold: null
 }))
-const addMeterRow = () => {
-  const usedTypes = new Set(meterForm.rows.map(r => r.meterType))
+const createExtraMeterRow = (meterType = 3) => ({
+  id: null,
+  meterType,
+  lastReading: 0,
+  currentReading: null,
+  unitPrice: null,
+  meterThreshold: null
+})
+const addExtraMeterRow = async () => {
+  const usedTypes = new Set([...meterForm.rows, ...meterForm.extraRows].map(row => row.meterType))
   const nextType = meterTypeOptions.find(t => !usedTypes.has(t.value))
   if (!nextType) {
-    ElMessage.warning("已包含全部抄表类型")
+    ElMessage.warning("仪表类型不能重复，已无可添加的仪表类型")
     return
   }
-  meterForm.rows.push({
-    id: null,
-    meterType: nextType.value,
-    lastReading: 0,
-    currentReading: null,
-    unitPrice: null,
-    meterThreshold: null
-  })
+  meterForm.extraRows.push(createExtraMeterRow(nextType.value))
+  if (meterForm.roomId && meterForm.period) await backfillMeterRows()
 }
+const removeExtraMeterRow = index => {
+  meterForm.extraRows.splice(index, 1)
+}
+// 同一账期同一房间内，仪表类型不能重复
+const isMeterTypeDisabled = (type, currentRow) =>
+  [...meterForm.rows, ...meterForm.extraRows].some(row => row !== currentRow && row.meterType === type)
 const prevMonth = period => {
   const [year, month] = period.split("-").map(Number)
   const date = new Date(year, month - 2, 1)
@@ -382,7 +417,7 @@ const backfillMeterRows = async () => {
   if (!meterForm.roomId || !meterForm.period) return
   const r = await api.meterPage({ pageNum: 1, pageSize: 100, buildingId: meterForm.buildingId, roomId: meterForm.roomId, period: prevMonth(meterForm.period) })
   const prevList = r.data.list || []
-  meterForm.rows.forEach(row => {
+  ;[...meterForm.rows, ...meterForm.extraRows].forEach(row => {
     const prev = prevList.find(p => p.meterType === row.meterType)
     if (prev) {
       row.lastReading = prev.currentReading
@@ -393,33 +428,51 @@ const backfillMeterRows = async () => {
 }
 const handleMeterBuildingChange = () => {
   meterForm.roomId = null
-  if (!meterForm.editing) meterForm.rows = createMeterRows()
+  if (!meterForm.editing) {
+    meterForm.rows = createMeterRows()
+    meterForm.extraRows = []
+  }
 }
 const handleMeterRoomChange = async () => {
-  if (!meterForm.editing) meterForm.rows = createMeterRows()
+  if (!meterForm.editing) {
+    meterForm.rows = createMeterRows()
+    meterForm.extraRows = []
+  }
   if (meterForm.roomId) await backfillMeterRows()
 }
 const handleMeterPeriodChange = async () => {
   if (!meterForm.period) return
-  if (!meterForm.editing) meterForm.rows = createMeterRows()
+  if (!meterForm.editing) {
+    meterForm.rows = createMeterRows()
+    meterForm.extraRows = []
+  }
   if (meterForm.roomId) await backfillMeterRows()
 }
 const openMeterDialog = async (row) => {
   await Promise.all([loadBuildings(), loadRooms()])
   if (!row) {
-    Object.assign(meterForm, { id: null, buildingId: null, roomId: null, period: null, readingDate: null, editing: false, originalIds: [], rows: createMeterRows() })
+    Object.assign(meterForm, { id: null, buildingId: null, roomId: null, period: null, readingDate: null, editing: false, originalIds: [], rows: createMeterRows(), extraRows: [] })
   } else {
     const details = (row.details || []).filter(d => d && d.meterType)
-    const rows = details.length
-      ? details.map(detail => ({
-          id: detail.id || null,
-          meterType: detail.meterType,
-          lastReading: detail.lastReading,
-          currentReading: detail.currentReading,
-          unitPrice: detail.unitPrice,
-          meterThreshold: detail.meterThreshold
-        }))
-      : createMeterRows()
+    const usedIds = new Set()
+    const toFormRow = detail => ({
+      id: detail.id || null,
+      meterType: detail.meterType,
+      lastReading: detail.lastReading,
+      currentReading: detail.currentReading,
+      unitPrice: detail.unitPrice,
+      meterThreshold: detail.meterThreshold
+    })
+    // 水表、电表固定在主表；其余（燃气表/其他表）放到“其他抄表”表
+    const rows = createMeterRows().map(item => {
+      const detail = details.find(d => d.meterType === item.meterType && !usedIds.has(d.id))
+      if (detail) {
+        usedIds.add(detail.id)
+        return toFormRow(detail)
+      }
+      return item
+    })
+    const extraRows = details.filter(d => !usedIds.has(d.id)).map(toFormRow)
     Object.assign(meterForm, {
       id: row.groupKey,
       buildingId: row.buildingId,
@@ -428,7 +481,8 @@ const openMeterDialog = async (row) => {
       readingDate: row.readingDate,
       editing: true,
       originalIds: details.map(d => d.id).filter(Boolean),
-      rows
+      rows,
+      extraRows
     })
   }
   meterDialogVisible.value = true
@@ -436,7 +490,7 @@ const openMeterDialog = async (row) => {
 const handleSaveMeter = async () => {
   const valid = await meterFormRef.value?.validate().catch(()=>{})
   if (!valid) return
-  const rows = meterForm.rows.filter(r => r.currentReading !== null && r.currentReading !== undefined && r.currentReading !== "")
+  const rows = [...meterForm.rows, ...meterForm.extraRows].filter(r => r.currentReading !== null && r.currentReading !== undefined && r.currentReading !== "")
   if (!rows.length) { ElMessage.warning("请至少填写一条本次读数"); return }
   const types = rows.map(r => r.meterType)
   if (types.some(t => t === null || t === undefined || t === "")) { ElMessage.warning("请选择仪表类型"); return }
@@ -483,5 +537,6 @@ onMounted(async () => { await Promise.all([loadBuildings(), loadRooms()]); loadF
 
 <style scoped>
 .money-cell { color: #f56c6c; font-weight: 700; font-variant-numeric: tabular-nums; }
+.meter-extra-title { margin: 14px 0 8px; font-size: 14px; font-weight: 700; }
 .meter-add-row { margin-top: 10px; }
 </style>

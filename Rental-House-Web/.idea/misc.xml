@@ -6,6 +6,8 @@
       <list>
         <option value="$PROJECT_DIR$/../Rental-House-Server/pom.xml" />
         <option value="$PROJECT_DIR$/../../Spring-AI-Test/pom.xml" />
+        <option value="$PROJECT_DIR$/../../Spring-AI-RAG/pom.xml" />
+        <option value="$PROJECT_DIR$/../../ai-agent-interview-guide/project-java/pom.xml" />
       </list>
     </option>
   </component>

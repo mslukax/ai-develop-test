@@ -6,6 +6,8 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+        <module name="Spring-AI-RAG" />
+        <module name="agent-platform" />
         <module name="rental-house-server" />
         <module name="Spring-AI-Test" />
       </profile>
@@ -13,7 +15,9 @@
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="Spring-AI-RAG" options="-parameters" />
       <module name="Spring-AI-Test" options="-parameters" />
+      <module name="agent-platform" options="-parameters" />
       <module name="rental-house-server" options="-parameters" />
     </option>
   </component>
